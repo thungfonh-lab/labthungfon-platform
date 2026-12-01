@@ -161,12 +161,14 @@ function api_saveSchedule(token, year, month, assignments, status) {
 
 /** ตามฟีดแบ็ก: เผยแพร่ตารางแค่เปลี่ยนสถานะ ไม่ต้องส่งอีเมล/LINE แจ้งเตือนอีกต่อไป
  *  (เดิมส่งผ่าน trigger แยกหลังบ้าน แต่ก็ยังต้องขอสิทธิ์ ScriptApp.newTrigger โดยไม่จำเป็น) */
-function api_publishSchedule(token, year, month) {
+function api_publishSchedule(token, year, month, force) {
   var session = AuthService.requireSession(token);
   AuthService.requirePermission(session.user, 'publish', false);
-  var result = BusinessService.publishSchedule(year, month);
-  invalidateCalCache_(year, month);
-  AuditService.logAction(session.user.userId, 'APPROVE', 'Schedules', year + '-' + month, null, { status: 'published' });
+  var result = BusinessService.publishSchedule(year, month, !!force);
+  if (result.status === 'published') {
+    invalidateCalCache_(year, month);
+    AuditService.logAction(session.user.userId, 'APPROVE', 'Schedules', year + '-' + month, null, { status: 'published', forced: !!force });
+  }
   return result;
 }
 

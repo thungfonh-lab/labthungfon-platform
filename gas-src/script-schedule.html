@@ -254,10 +254,16 @@ var Schedule = (function () {
       });
     };
     document.getElementById('pubBtn').onclick = function () {
-      gsRun('api_publishSchedule', Session.token, current.year, current.month).then(function () {
-        invalidateMonthCache();
-        toast('ประกาศใช้แล้ว');
-        loadAndRenderGrid();
+      function done() { invalidateMonthCache(); toast('ประกาศใช้แล้ว'); loadAndRenderGrid(); }
+      gsRun('api_publishSchedule', Session.token, current.year, current.month, false).then(function (res) {
+        if (!res || res.status !== 'incomplete') { done(); return; }
+        var issues = res.issues || [], shown = issues.slice(0, 12).map(function (i) {
+          return (i.day ? 'วันที่ ' + i.day + ' (' + i.dowLabel + '): ' : '') + i.missing.join(', ');
+        });
+        if (issues.length > shown.length) shown.push('... และอีก ' + (issues.length - shown.length) + ' วัน');
+        if (!confirm('พบวันที่มีคนขึ้นเวรไม่ครบตามบทบาท (' + issues.length + ' วัน)\n\n' + shown.join('\n') +
+          '\n\nกด "ตกลง" เพื่อเผยแพร่ทั้งที่ยังไม่ครบ หรือ "ยกเลิก" เพื่อกลับไปแก้ไขก่อน')) return;
+        gsRun('api_publishSchedule', Session.token, current.year, current.month, true).then(done);
       });
     };
     document.getElementById('balanceBtn').onclick = function () { schedSwitchTab('balance'); };

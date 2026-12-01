@@ -1071,7 +1071,7 @@ function _dispatchApi(fnName, token, args) {
     case 'api_createBlankSchedule': return apiCall('/api/schedule/blank', 'POST', { token: token, year: args[0], month: args[1] });
     case 'api_clearSchedule': return apiCall('/api/schedule/clear', 'POST', { token: token, year: args[0], month: args[1] });
     case 'api_saveSchedule': return apiCall('/api/schedule/save', 'POST', { token: token, year: args[0], month: args[1], assignments: args[2], status: args[3] });
-    case 'api_publishSchedule': return apiCall('/api/schedule/publish', 'POST', { token: token, year: args[0], month: args[1] });
+    case 'api_publishSchedule': return apiCall('/api/schedule/publish', 'POST', { token: token, year: args[0], month: args[1], force: !!args[2] });
     case 'api_getDutyRoster': return apiCall('/api/schedule/duty-roster' + qs({ token: token, year: args[0], month: args[1] }), 'GET');
     case 'api_setDutyRoster': return apiCall('/api/schedule/duty-roster', 'POST', { token: token, year: args[0], month: args[1], type: args[2], includedIds: args[3] });
     case 'api_loadCalendar': return apiCall('/api/schedule/calendar' + qs({ token: token, year: args[0], month: args[1] }), 'GET');
@@ -1779,11 +1779,19 @@ var Schedule = (function () {
         loadAndRenderGrid();
       });
     };
+    /* เผยแพร่: ฝั่งเซิร์ฟเวอร์ตรวจก่อนว่าทุกวันมีคนขึ้นเวรครบตามบทบาทไหม — ถ้าไม่ครบจะคืน status 'incomplete'
+       พร้อมรายการวันที่ขาด ให้ผู้ใช้เลือกกลับไปแก้ หรือยืนยันเผยแพร่ทั้งที่ยังไม่ครบ (force) */
     document.getElementById('pubBtn').onclick = function () {
-      gsRun('api_publishSchedule', Session.token, current.year, current.month).then(function () {
-        invalidateMonthCache();
-        toast('ประกาศใช้แล้ว');
-        loadAndRenderGrid();
+      function done() { invalidateMonthCache(); toast('ประกาศใช้แล้ว'); loadAndRenderGrid(); }
+      gsRun('api_publishSchedule', Session.token, current.year, current.month, false).then(function (res) {
+        if (!res || res.status !== 'incomplete') { done(); return; }
+        var issues = res.issues || [], shown = issues.slice(0, 12).map(function (i) {
+          return (i.day ? 'วันที่ ' + i.day + ' (' + i.dowLabel + '): ' : '') + i.missing.join(', ');
+        });
+        if (issues.length > shown.length) shown.push('... และอีก ' + (issues.length - shown.length) + ' วัน');
+        if (!confirm('พบวันที่มีคนขึ้นเวรไม่ครบตามบทบาท (' + issues.length + ' วัน)\n\n' + shown.join('\n') +
+          '\n\nกด "ตกลง" เพื่อเผยแพร่ทั้งที่ยังไม่ครบ หรือ "ยกเลิก" เพื่อกลับไปแก้ไขก่อน')) return;
+        gsRun('api_publishSchedule', Session.token, current.year, current.month, true).then(done);
       });
     };
     document.getElementById('balanceBtn').onclick = function () { schedSwitchTab('balance'); };

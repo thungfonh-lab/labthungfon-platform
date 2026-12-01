@@ -660,9 +660,54 @@ var BusinessService = (function () {
   }
 
   /** Ported from publish() (line 2640): requires 'publish' permission (checked in Code.gs). */
-  function publishSchedule(year, month) {
+  function publishSchedule(year, month, force) {
+    if (!force) {
+      var issues = checkPublishCoverage(year, month).issues;
+      if (issues.length) return { year: year, month: month, status: 'incomplete', issues: issues };
+    }
     DataService.setScheduleStatus(year, month, 'published');
     return { year: year, month: month, status: 'published' };
+  }
+
+  /* ก่อนเผยแพร่: ตรวจว่าทุกวันมีคนขึ้นเวรครบตามบทบาทของแต่ละเวรไหม (ช/บ/ด/น MT = MT/HT · น LA และ บ1 = LA)
+     เวรที่ปิดใช้งาน (shiftOff / shiftDisabled รายเดือน) ไม่นับ — คืน { issues:[{ day, dowLabel, missing:[...] }] } */
+  function checkPublishCoverage(year, month) {
+    var N = dim_(year, month);
+    var rows = DataService.getScheduleAssignments(year, month).filter(function (r) { return r.day >= 1 && r.pid; });
+    if (!rows.length) return { issues: [{ day: 0, dowLabel: '', missing: ['ยังไม่มีเวรในตารางเดือนนี้'] }] };
+    var people = DataService.getPeople(), settings = DataService.getSettings(), holidays = DataService.getHolidays(year, month);
+    var shiftDisabled = settings.shiftDisabled || {};
+    var shiftOff = Array.isArray(settings.shiftOff) ? settings.shiftOff : [];
+    var mn1 = month + 1;
+    function offK(k, mk) { return shiftOff.indexOf(k) > -1 || (shiftDisabled[mk || k] || []).indexOf(mn1) > -1; }
+    var disCH = offK('ch'), disB = offK('b'), disD = offK('d'), disB1 = offK('b1'), disMT = offK('n', 'n_mt'), disLA = offK('n', 'n_la');
+    var clinicLaOn = !!settings.clinicLa && settings.clinicLa !== 'no';
+    var hasB1 = rows.some(function (r) { return r.shiftType === 'b1'; });
+    function roleLbl(r) { return String(((settings.roleLabels || {})[r]) || '').trim() || r; }
+    var mtLbl = roleLbl('MT') === roleLbl('HT') ? roleLbl('MT') : roleLbl('MT') + '/' + roleLbl('HT');
+    var laLbl = roleLbl('LA');
+    var roleOfPid = {};
+    people.forEach(function (p) { roleOfPid[p.id] = p.role; });
+    function isMT(pid) { return roleOfPid[pid] === 'MT' || roleOfPid[pid] === 'HT'; }
+    function isLA(pid) { return roleOfPid[pid] === 'LA'; }
+    var has = {};
+    rows.forEach(function (r) { var k = r.day + '|' + r.shiftType; (has[k] = has[k] || []).push(r.pid); });
+    function filled(d, type, fn) { return (has[d + '|' + type] || []).some(fn); }
+    var dowLabels = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    var issues = [];
+    for (var d = 1; d <= N; d++) {
+      var off = isOff_(year, month, d, holidays), w = dow_(year, month, d), missing = [];
+      if (off && !disCH && !filled(d, 'ch', isMT)) missing.push('เวรเช้า (ช) ขาด ' + mtLbl);
+      if (!disB && !filled(d, 'b', isMT)) missing.push('เวรบ่าย (บ) ขาด ' + mtLbl);
+      if (!disD && !filled(d, 'd', isMT)) missing.push('เวรดึก (ด) ขาด ' + mtLbl);
+      if (isClin_(year, month, d, holidays)) {
+        if (!disMT && !filled(d, 'n_mt', isMT)) missing.push('เวรคลินิก (น) ขาด ' + mtLbl);
+        if (!disLA && clinicLaOn && !filled(d, 'n_la', isLA)) missing.push('เวรคลินิก (น) ขาด ' + laLbl);
+      }
+      if (!disB1 && hasB1 && !off && w >= 1 && w <= 4 && !filled(d, 'b1', isLA)) missing.push('เวรเสริมบ่าย (บ1) ขาด ' + laLbl);
+      if (missing.length) issues.push({ day: d, dowLabel: dowLabels[w], missing: missing });
+    }
+    return { issues: issues };
   }
 
   /* ============================================================
@@ -944,6 +989,7 @@ var BusinessService = (function () {
     createBlankSchedule: createBlankSchedule,
     saveSchedule: saveSchedule,
     publishSchedule: publishSchedule,
+    checkPublishCoverage: checkPublishCoverage,
     loadCalendar: loadCalendar,
     calculateWorkload: calculateWorkload,
     calculateBalance: calculateBalance,

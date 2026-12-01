@@ -85,10 +85,12 @@ router.post('/schedule/save', wrap(async (req, res) => {
 router.post('/schedule/publish', wrap(async (req, res) => {
   const session = authService.requireSession(getToken(req));
   await authService.requirePermission(session.user, 'publish', false);
-  const { year, month } = req.body;
-  const result = await businessService.publishSchedule(year, month);
-  invalidateCalCache(year, month);
-  await auditService.logAction(session.user.userId, 'APPROVE', 'Schedules', year + '-' + month, null, { status: 'published' });
+  const { year, month, force } = req.body;
+  const result = await businessService.publishSchedule(year, month, !!force);
+  if (result.status === 'published') {
+    invalidateCalCache(year, month);
+    await auditService.logAction(session.user.userId, 'APPROVE', 'Schedules', year + '-' + month, null, { status: 'published', forced: !!force });
+  }
   ok(res, result);
 }));
 
