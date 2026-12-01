@@ -253,17 +253,42 @@ var Schedule = (function () {
         loadAndRenderGrid();
       });
     };
+    /* หน้าต่างสรุปวันที่เวรไม่ครบตามบทบาท (แทน confirm เดิมที่อ่านยาก) — ยกเลิก = กลับไปแก้ · ปุ่มหลัก = เผยแพร่ทั้งที่ยังไม่ครบ */
+    function showPublishIssues(issues, onForce) {
+      function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+      var wrap = el('div');
+      var sum = el('div', 'pub-sum');
+      sum.appendChild(el('i', 'ti ti-alert-triangle'));
+      sum.appendChild(el('div', '', 'พบ ' + issues.length + ' วันที่มีคนขึ้นเวรไม่ครบตามบทบาท — ควรกลับไปจัดเวรเพิ่มก่อนเผยแพร่'));
+      wrap.appendChild(sum);
+      var list = el('div', 'pub-list');
+      issues.forEach(function (i) {
+        var row = el('div', 'pub-row');
+        var day = el('div', 'pub-day', i.day ? 'วันที่ ' + i.day : 'ทั้งเดือน');
+        if (i.dowLabel) day.appendChild(el('small', '', 'วัน' + i.dowLabel));
+        row.appendChild(day);
+        var miss = el('div', 'pub-miss');
+        i.missing.forEach(function (m) {
+          var parts = String(m).split(' ขาด ');
+          var chip = el('span', 'pub-chip');
+          chip.appendChild(el('b', '', parts[0]));
+          if (parts[1]) chip.appendChild(document.createTextNode(' · ขาด ' + parts[1]));
+          miss.appendChild(chip);
+        });
+        row.appendChild(miss);
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+      wrap.appendChild(el('div', 'pub-hint', 'กด "ยกเลิก" เพื่อกลับไปแก้ไข หรือเผยแพร่ต่อได้หากตั้งใจเว้นว่างวันเหล่านี้'));
+      showModal('เวรยังไม่ครบตามบทบาท', wrap, 'เผยแพร่ทั้งที่ยังไม่ครบ', function () { closeModal(); onForce(); });
+    }
     document.getElementById('pubBtn').onclick = function () {
       function done() { invalidateMonthCache(); toast('ประกาศใช้แล้ว'); loadAndRenderGrid(); }
       gsRun('api_publishSchedule', Session.token, current.year, current.month, false).then(function (res) {
         if (!res || res.status !== 'incomplete') { done(); return; }
-        var issues = res.issues || [], shown = issues.slice(0, 12).map(function (i) {
-          return (i.day ? 'วันที่ ' + i.day + ' (' + i.dowLabel + '): ' : '') + i.missing.join(', ');
+        showPublishIssues(res.issues || [], function () {
+          gsRun('api_publishSchedule', Session.token, current.year, current.month, true).then(done);
         });
-        if (issues.length > shown.length) shown.push('... และอีก ' + (issues.length - shown.length) + ' วัน');
-        if (!confirm('พบวันที่มีคนขึ้นเวรไม่ครบตามบทบาท (' + issues.length + ' วัน)\n\n' + shown.join('\n') +
-          '\n\nกด "ตกลง" เพื่อเผยแพร่ทั้งที่ยังไม่ครบ หรือ "ยกเลิก" เพื่อกลับไปแก้ไขก่อน')) return;
-        gsRun('api_publishSchedule', Session.token, current.year, current.month, true).then(done);
       });
     };
     document.getElementById('balanceBtn').onclick = function () { schedSwitchTab('balance'); };
