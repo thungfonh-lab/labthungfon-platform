@@ -1186,7 +1186,19 @@ var Schedule = (function () {
     var page = document.getElementById('schedInner');
     var table = document.getElementById('ocTable');
     if (!table) return; /* ผู้ใช้สลับหน้าไปแล้วระหว่างรอ fetch เบื้องหลัง */
-    var rows = cal.oncall.map(function (o) {
+    /* เรียงตามวันที่ แล้วเวลา (ไม่มีเวลาไว้ท้ายของวันนั้น) — เรียงบนสำเนา ไม่แตะ cal.oncall ที่ cache/แก้ไข-ลบอ้างอิงอยู่ */
+    function ocTimeKey_(o) {
+      var m = String((o && o.time) || '').trim().split(/[.:]/);
+      var h = parseInt(m[0], 10), mi = parseInt(m[1], 10);
+      return isNaN(h) ? Infinity : h * 60 + (isNaN(mi) ? 0 : mi);
+    }
+    var sorted = cal.oncall.slice().sort(function (a, b) {
+      var da = String(a.date || ''), db = String(b.date || '');
+      if (da !== db) return da < db ? -1 : 1; /* date เป็น YYYY-MM-DD เทียบข้อความได้ตรงลำดับวัน */
+      var x = ocTimeKey_(a), y = ocTimeKey_(b);
+      return x === y ? 0 : (x < y ? -1 : 1);
+    });
+    var rows = sorted.map(function (o) {
       var p = cal.people.filter(function (x) { return x.id === o.pid; })[0];
       /* เห็นรายการของทุกคนได้ แต่แก้ไข/ลบได้แค่ของตัวเอง ยกเว้นแอดมิน */
       var actions = canEditRecord_(o.pid)
