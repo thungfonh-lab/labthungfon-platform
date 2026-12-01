@@ -624,6 +624,17 @@ var ReportService = (function () {
     return h;
   }
 
+  /* เวลาในวัน (นาที) ของบันทึก on-call สำหรับเรียงลำดับ — รับ "04:31" / "4.31"; ไม่มีเวลาหรืออ่านไม่ได้ให้ไปท้ายสุดของวันนั้น */
+  function ocTimeKey_(o) {
+    var m = String((o && o.time) || '').trim().split(/[.:]/);
+    var h = parseInt(m[0], 10), mi = parseInt(m[1], 10);
+    return isNaN(h) ? Infinity : h * 60 + (isNaN(mi) ? 0 : mi);
+  }
+  function ocTimeCmp_(a, b) {
+    var x = ocTimeKey_(a), y = ocTimeKey_(b);
+    return x === y ? 0 : (x < y ? -1 : 1);
+  }
+
   /** Ported from repOcRec() (3109-3123). */
   function repOcRec_(pid, oncall, people, year, month, settings) {
     function ocDayOf(o) {
@@ -634,7 +645,7 @@ var ReportService = (function () {
     if (pid !== 'all') list = list.filter(function (o) { return o.pid === pid; });
     list.sort(function (a, b) {
       var da = ocDayOf(a), db = ocDayOf(b);
-      return (da - db) || String(a.pid).localeCompare(String(b.pid));
+      return (da - db) || ocTimeCmp_(a, b) || String(a.pid).localeCompare(String(b.pid));
     });
     var byPer = pid === 'all' ? null : people.filter(function (p) { return p.id === pid; })[0];
     var h = byPer
@@ -674,7 +685,7 @@ var ReportService = (function () {
     var per = people.filter(function (p) { return p.id === pid; })[0];
     if (!per) return reportHeader_(settings, year, month) + '<div style="padding:20px;color:var(--mut)">กรุณาเลือกเจ้าหน้าที่</div>';
     var list = oncall.filter(function (o) { return o.pid === pid && ocDayOf(o); });
-    list.sort(function (a, b) { return ocDayOf(a) - ocDayOf(b); });
+    list.sort(function (a, b) { return (ocDayOf(a) - ocDayOf(b)) || ocTimeCmp_(a, b); });
     var whoRow = '<tr class="rt-head-row"><th class="dline oc-claim-who">ชื่อเจ้าหน้าที่ <b>' + fullN_(per) + '</b> &nbsp; ตำแหน่ง <b>' + per.title + '</b></th></tr>';
     if (!list.length) {
       return reportHeader_(settings, year, month) +
