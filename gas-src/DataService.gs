@@ -140,6 +140,9 @@ var DataService = (function () {
   }
 
   function getPeople() { return getMasterByCategory_(MASTER_CATEGORY.PEOPLE); }
+  /* คนที่ปิดใช้งาน (ลาออก) ไม่แสดงในระบบ — ข้อมูลยังอยู่ในชีตครบ เปิดใช้งานใหม่เมื่อไหร่ก็กลับมาเห็นเหมือนเดิม
+     getPeople() (รายชื่อเต็ม) ใช้เฉพาะหน้าตั้งค่าบุคลากรที่ต้องเห็นคนที่ปิดอยู่เพื่อเปิดกลับ */
+  function getActivePeople() { return getPeople().filter(function (p) { return p.active !== false; }); }
   function getStations() { return getMasterByCategory_(MASTER_CATEGORY.STATION); }
   function getShifts() { return getMasterByCategory_(MASTER_CATEGORY.SHIFT); }
   function getRateOverrides() { return getMasterByCategory_(MASTER_CATEGORY.RATE_OVERRIDE); }
@@ -646,7 +649,7 @@ var DataService = (function () {
     readAll: readAll, appendRow: appendRow, batchAppend: batchAppend,
     listUsers: listUsers, createUser: createUser, setUserActive: setUserActive, resetUserPassword: resetUserPassword,
     getSettings: getSettings, saveSettings: saveSettings,
-    getPeople: getPeople, getStations: getStations, getShifts: getShifts,
+    getPeople: getPeople, getActivePeople: getActivePeople, getStations: getStations, getShifts: getShifts,
     getRates: getRates, getRateOverrides: getRateOverrides, getHolidays: getHolidays,
     getHolidaysForYear: getHolidaysForYear, seedThaiHolidays: seedThaiHolidays,
     getMasterRecord: getMasterRecord, crudMasterData: crudMasterData,

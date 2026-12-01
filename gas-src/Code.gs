@@ -80,7 +80,7 @@ function buildBootstrap_(session) {
     user: user,
     permissions: AuthService.getEffectivePermissions(session.user),
     settings: settings,
-    people: DataService.getPeople()
+    people: DataService.getActivePeople()
   };
 }
 
@@ -296,7 +296,7 @@ function api_deleteOnCall(token, year, month, txId) {
  *  ต้องอ่านชีตใหญ่ๆทั้งหมดที่ไม่เกี่ยวข้องไปด้วย — endpoint นี้อ่านแค่ on-call + people ที่ใช้แสดงผลจริง */
 function api_getOnCallList(token, year, month) {
   AuthService.requireSession(token);
-  return { oncall: DataService.getOnCallRecords(year, month), people: DataService.getPeople() };
+  return { oncall: DataService.getOnCallRecords(year, month), people: DataService.getActivePeople() };
 }
 
 function api_addAvailability(token, year, month, entry) {

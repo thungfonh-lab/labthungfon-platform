@@ -499,11 +499,6 @@ var Schedule = (function () {
          อยู่แล้ว แต่ถ้ามีการ Override ข้ามบทบาท (เช่น MT ได้ บ1 เพิ่ม) ต้องนับรวมด้วย ไม่ตกหล่น */
       var rmt = sums.ch + sums.b + sums.b1;
       row += '<td class="sumcol">' + sums.n1 + '</td><td class="sumcol">' + sums.n + '</td><td class="sumcol">' + sums.ch + '</td><td class="sumcol">' + sums.b1 + '</td><td class="sumcol">' + sums.b + '</td><td class="sumcol">' + sums.d + '</td><td class="sumcol" style="font-size:12px">' + rmt + '</td></tr>';
-      /* คนที่ปิดใช้งาน (ลาออก) ให้ซ่อนแถวออกจากตารางเวร แต่ยังคงข้อมูลเวรเดือนเก่าไว้ครบ —
-         ซ่อนเฉพาะเดือนที่ไม่มีข้อมูลเวร/วันลาของคนนั้นเลย เดือนที่เคยมีเวรอยู่แล้วยังแสดงตามปกติ */
-      var hasData = sums.ch + sums.b + sums.b1 + sums.n + sums.n1 + sums.d > 0 ||
-        (leaveMap[p.id] && Object.keys(leaveMap[p.id]).length > 0);
-      if (p.active === false && !hasData) return;
       h += row;
       ['ch', 'b', 'b1', 'n', 'n1', 'd'].forEach(function (t) { totals[t] += sums[t] || 0; });
     });
@@ -1448,9 +1443,7 @@ var Schedule = (function () {
       sel.style.display = personOptionsNeeded(kind) ? 'inline-block' : 'none';
       if (personOptionsNeeded(kind) && sel.dataset.loadedFor !== kind) {
         loadPeople().then(function (people) {
-          /* ไม่แสดงคนที่ปิดใช้งาน (ลาออก) ใน dropdown เลือกบุคคล — ไม่กระทบข้อมูลเวรเดือนเก่าที่บันทึกไว้แล้ว
-             แค่ไม่ให้เลือกออกรายงานรายบุคคลใหม่ให้คนที่ปิดไปแล้วเท่านั้น */
-          var opts = sortByGroupPriority_(people).filter(function (p) { return p.active !== false; }).map(function (p) { return '<option value="' + p.id + '">' + fullN(p) + '</option>'; }).join('');
+          var opts = sortByGroupPriority_(people).map(function (p) { return '<option value="' + p.id + '">' + fullN(p) + '</option>'; }).join('');
           if (kind === 'ocrec') opts = '<option value="all">ทุกคน</option>' + opts;
           sel.innerHTML = opts; sel.dataset.loadedFor = kind;
           sel.onchange = function () { loadReport(curKind); };
@@ -1536,16 +1529,18 @@ var Schedule = (function () {
       '<details class="acc"><summary><i class="ti ti-database"></i> สำรองข้อมูล &amp; Audit Log</summary><div class="acc-body" id="accBackup"></div></details>';
 
     gsRun('api_getSetupBundle', Session.token, current.year, current.month).then(function (bundle) {
-      peopleCache = bundle.people;
+      /* bundle.people = รายชื่อเต็มรวมคนที่ปิดใช้งาน (ให้ตารางบุคลากรเปิดกลับได้) — ส่วนอื่นของแอปเห็นเฉพาะคนที่ยัง active */
+      var activePeople = bundle.people.filter(function (p) { return p.active !== false; });
+      peopleCache = activePeople;
       rolePermsCache = bundle.permissions;
       renderOrgSection(bundle.settings);
       renderPeopleSection(bundle.people);
-      renderStationsSection(bundle.stations, bundle.people);
+      renderStationsSection(bundle.stations, activePeople);
       shiftTimesCfg = bundle.settings.shiftTimes || {};
       renderShiftsSection(bundle.shifts, bundle.settings.shiftDisabled || {});
       renderShiftTimesSection(bundle.settings);
-      renderRulesSection(bundle.settings, bundle.people);
-      renderRatesSection(bundle.settings.rates || {}, bundle.rateOvr, bundle.people);
+      renderRulesSection(bundle.settings, activePeople);
+      renderRatesSection(bundle.settings.rates || {}, bundle.rateOvr, activePeople);
       renderHolidaysSection(bundle.holidays);
       renderSignSection(bundle.settings);
       renderReportTitlesSection(bundle.settings);
@@ -1759,7 +1754,8 @@ var Schedule = (function () {
       payload.perms = perms;
       gsRun('api_crud', Session.token, 'people', record ? 'update' : 'create', payload).then(function () {
         closeModal(); toast('บันทึกแล้ว'); peopleCache = null;
-        loadPeople().then(renderPeopleSection);
+        invalidateCache(''); /* เปิด/ปิดใช้งานคนเปลี่ยนรายชื่อในตารางเวร/รายงาน/dropdown ทุกหน้า */
+        gsRun('api_listMaster', Session.token, 'people').then(renderPeopleSection);
       });
     });
   }

@@ -78,7 +78,7 @@ router.delete('/oncall/:txId', wrap(async (req, res) => {
 router.get('/oncall', wrap(async (req, res) => {
   authService.requireSession(getToken(req));
   const year = +req.query.year, month = +req.query.month;
-  ok(res, { oncall: await dataService.getOnCallRecords(year, month), people: await dataService.getPeople() });
+  ok(res, { oncall: await dataService.getOnCallRecords(year, month), people: await dataService.getActivePeople() });
 }));
 
 // ---------------- Availability (api_addAvailability/api_listAvailability/api_deleteAvailability) ----------------

@@ -20,7 +20,7 @@ async function buildBootstrap(user) {
     user,
     permissions: await authService.getEffectivePermissions(user),
     settings,
-    people: await dataService.getPeople()
+    people: await dataService.getActivePeople()
   };
 }
 

@@ -708,7 +708,7 @@ var BusinessService = (function () {
       ruleViolations: DataService.getRuleViolations(year, month),
       overrides: DataService.getOverrides(year, month),
       oncall: DataService.getOnCallRecords(year, month),
-      people: DataService.getPeople(),
+      people: DataService.getActivePeople(),
       /* เวลาปฏิบัติงานที่ตั้งไว้ (ตั้งค่า > เวลาปฏิบัติงานแต่ละเวร) — ส่งมากับ calendar เพื่อให้
          หน้าตารางเวรแสดง legend/การ์ดพิมพ์ตามเวลาจริงได้โดยไม่ต้องยิงขอ settings อีกรอบ */
       shiftTimes: DataService.getSettings().shiftTimes || {}
@@ -719,7 +719,7 @@ var BusinessService = (function () {
    * calculateWorkload(year, month) — ported 1:1 from collectPay() (2676-2692)
    * ============================================================ */
   function calculateWorkload(year, month) {
-    var people = DataService.getPeople();
+    var people = DataService.getActivePeople();
     var N = dim_(year, month);
     var scheduleRows = DataService.getScheduleAssignments(year, month);
     var unflat = unflattenAssignments_(scheduleRows, N);

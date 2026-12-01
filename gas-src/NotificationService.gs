@@ -26,7 +26,7 @@ var NotificationService = (function () {
   /** Ported from sendDraft() (2635-2639). */
   function notifyDraftReady(year, month) {
     var settings = DataService.getSettings();
-    var people = DataService.getPeople();
+    var people = DataService.getActivePeople();
     var text = 'เรียนเจ้าหน้าที่ทุกท่าน\nตารางเวร (ฉบับร่าง) เดือน ' + TH_M[month] + ' ' + year + ' จัดเสร็จแล้ว\nกรุณาตรวจสอบเวรและแจ้งแก้ไขก่อนประกาศใช้';
     if (settings.chEmail) sendEmail_(people.map(function (p) { return p.email; }).filter(Boolean), 'ตารางเวร (ฉบับร่าง) ' + TH_M[month] + ' ' + year, text.replace(/\n/g, '<br>'));
     if (settings.chLine) sendLine_(text);
@@ -36,7 +36,7 @@ var NotificationService = (function () {
   /** Ported from publish() (2640-2645). */
   function notifySchedulePublished(year, month) {
     var settings = DataService.getSettings();
-    var people = DataService.getPeople();
+    var people = DataService.getActivePeople();
     var text = 'ประกาศใช้ตารางเวร เดือน ' + TH_M[month] + ' ' + year + '\nแนบรายงานรายบุคคลให้ท่าน';
     if (settings.chEmail) sendEmail_(people.map(function (p) { return p.email; }).filter(Boolean), 'ประกาศใช้ตารางเวร ' + TH_M[month] + ' ' + year, text.replace(/\n/g, '<br>'));
     if (settings.chLine) sendLine_(text);
@@ -46,7 +46,7 @@ var NotificationService = (function () {
   /** Ported from sendCollect() (2666-2670). */
   function notifyCollectRequest(year, month) {
     var settings = DataService.getSettings();
-    var people = DataService.getPeople();
+    var people = DataService.getActivePeople();
     var cd = settings.colDay ? ('วันที่ ' + settings.colDay + ' ของทุกเดือน') : '(ยังไม่ตั้งค่า)';
     var text = 'เรียนเจ้าหน้าที่ทุกท่าน\nขอให้แจ้งวันลา/วันที่ไม่สะดวกขึ้นเวรสำหรับ ' + TH_M[month] + ' ' + year + '\nภายใน ' + cd + '\nหากไม่แจ้ง ระบบจะจัดตามกฎ';
     if (settings.chEmail) sendEmail_(people.map(function (p) { return p.email; }).filter(Boolean), 'ขอวันลา/ความไม่สะดวก ' + TH_M[month] + ' ' + year, text.replace(/\n/g, '<br>'));

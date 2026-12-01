@@ -253,9 +253,6 @@ var ReportService = (function () {
     rows.forEach(function (item) {
       var has = item.days && item.days.length;
       if (!has && !showZero) return;
-      /* คนที่ปิดใช้งาน (ลาออก) ไม่มีวันปฏิบัติงานเวรนี้เลย ไม่ต้องโชว์แถว 0 วัน/0 บาท แม้ showZero เปิดอยู่
-         (d0/d1) — ต่างจากคนที่ยัง active ซึ่ง "ไม่มีใครขึ้นเวรนี้จริง" ยังต้องยืนยันชัดเจนตามเดิม */
-      if (!has && item.p.active === false) return;
       i++;
       var amt = has ? item.days.reduce(function (s, d) { return s + BusinessService.rateFor_(rateOvr, rates, item.p, shift, d); }, 0) : 0;
       sub += amt;
@@ -341,7 +338,6 @@ var ReportService = (function () {
       var days = (item.days || []).slice().sort(function (x, y) { return x - y; });
       var has = days.length > 0;
       if (!has && !showZero) return;
-      if (!has && item.p.active === false) return;
       i++;
       var rl = has ? days.map(function (d) { return BusinessService.rateFor_(rateOvr, rates, item.p, shift, d); }) : [BusinessService.rateFor_(rateOvr, rates, item.p, shift)];
       var rateTxt = rl.filter(function (v, k) { return rl.indexOf(v) === k; }).map(function (v) { return v + '/เวร'; }).join(', ');
@@ -618,9 +614,6 @@ var ReportService = (function () {
         row += '</td>';
       });
       row += '<td style="text-align:center;font-weight:700">' + rowTotal + '</td><td style="text-align:right;font-weight:700">' + money_(rowAmt) + '</td></tr>';
-      /* คนที่ปิดใช้งาน (ลาออก) ไม่มีเวรเดือนนี้เลย ให้ซ่อนแถวออก — เดือนเก่าที่เคยมีเวรจริงยังแสดงตามปกติ
-         สอดคล้องกับตารางเวร (grid) ที่ซ่อนคนปิดใช้งานแบบเดียวกัน */
-      if (p.active === false && rowTotal === 0 && rowAmt === 0) return;
       h += row;
       grandTotal += rowAmt;
     });
@@ -824,7 +817,7 @@ var ReportService = (function () {
   /** Ported from renderRep() dispatcher (2703-2731). */
   function renderReport(kind, year, month, pid) {
     var settings = DataService.getSettings();
-    var people = sortByGroupPriority_(DataService.getPeople());
+    var people = sortByGroupPriority_(DataService.getActivePeople());
     var rateOvr = DataService.getRateOverrides();
     var rates = DataService.getRates();
     var stations = BusinessService.rotateStationsForMonth_(DataService.getStations(), year, month);

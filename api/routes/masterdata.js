@@ -30,6 +30,7 @@ router.post('/crud', wrap(async (req, res) => {
   const before = (op === 'update' || op === 'delete') ? await dataService.getMasterRecord(entity, payload.id) : null;
   const result = await dataService.crudMasterData(entity, op, payload);
   cacheService.removePrefix('report_'); // ชื่อ/คำนำหน้า/อัตรา ฯลฯ ของ master data ใช้ใน renderReport() — ล้าง cache รายงานให้เห็นผลทันที
+  ['cal_', 'workload_', 'bal_'].forEach((p) => cacheService.removePrefix(p)); // เปิด/ปิดใช้งานบุคลากรเปลี่ยนรายชื่อในตาราง/สมดุลเวรทุกเดือน
   await auditService.logAction(session.user.userId, op.toUpperCase(), entity, payload.id || result.id, before, payload);
   ok(res, result);
 }));
