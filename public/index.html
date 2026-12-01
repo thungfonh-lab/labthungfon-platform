@@ -2756,7 +2756,8 @@ var Schedule = (function () {
     var page = document.getElementById('schedInner');
     var table = document.getElementById('ocTable');
     if (!table) return; /* ผู้ใช้สลับหน้าไปแล้วระหว่างรอ fetch เบื้องหลัง */
-    /* เรียงตามวันที่ แล้วเวลา (ไม่มีเวลาไว้ท้ายของวันนั้น) — เรียงบนสำเนา ไม่แตะ cal.oncall ที่ cache/แก้ไข-ลบอ้างอิงอยู่ */
+    /* เรียงล่าสุดขึ้นบนสุด: วันที่ใหม่→เก่า แล้วเวลาในวันเดียวกันมาก→น้อย (ไม่มีเวลาไว้ท้ายของวันนั้น)
+       เรียงบนสำเนา ไม่แตะ cal.oncall ที่ cache/แก้ไข-ลบอ้างอิงอยู่ */
     function ocTimeKey_(o) {
       var m = String((o && o.time) || '').trim().split(/[.:]/);
       var h = parseInt(m[0], 10), mi = parseInt(m[1], 10);
@@ -2764,9 +2765,12 @@ var Schedule = (function () {
     }
     var sorted = cal.oncall.slice().sort(function (a, b) {
       var da = String(a.date || ''), db = String(b.date || '');
-      if (da !== db) return da < db ? -1 : 1; /* date เป็น YYYY-MM-DD เทียบข้อความได้ตรงลำดับวัน */
+      if (da !== db) return da > db ? -1 : 1; /* date เป็น YYYY-MM-DD เทียบข้อความได้ตรงลำดับวัน */
       var x = ocTimeKey_(a), y = ocTimeKey_(b);
-      return x === y ? 0 : (x < y ? -1 : 1);
+      if (x === y) return 0;
+      if (x === Infinity) return 1; /* ไม่มีเวลา: ท้ายของวันนั้นแม้เรียงย้อนกลับ */
+      if (y === Infinity) return -1;
+      return x > y ? -1 : 1;
     });
     var rows = sorted.map(function (o) {
       var p = cal.people.filter(function (x) { return x.id === o.pid; })[0];
