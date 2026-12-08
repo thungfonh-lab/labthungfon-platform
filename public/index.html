@@ -1745,8 +1745,6 @@ var Schedule = (function () {
       '<button class="btn btn-danger btn-sm" id="clearBtn"><i class="ti ti-eraser"></i> เคลียร์</button>' +
       '<button class="btn btn-sm" id="balanceBtn" style="background:var(--tl-l);color:var(--tl-d);border-color:var(--tl);' + (featureOn_('sub:balance') ? '' : 'display:none;') + '"><i class="ti ti-scale"></i> สมดุลเวร</button>' +
       '<button class="btn btn-sm" id="pubBtn"><i class="ti ti-send"></i> เผยแพร่</button>' +
-      '<button class="btn btn-sm" id="printBtn"><i class="ti ti-printer"></i> พิมพ์</button>' +
-      '<button class="btn btn-sm" id="printColorBtn"><i class="ti ti-printer"></i> พิมพ์สี</button>' +
       '<button class="btn btn-sm" id="printHandoutBtn" title="พิมพ์แบบไม่แสดงยอดเงิน สำหรับแจกในทีม"><i class="ti ti-printer"></i> พิมพ์แจก</button>' +
       '</div></div>' +
       '<div class="legend" id="legend"></div>' +
@@ -1831,11 +1829,6 @@ var Schedule = (function () {
       });
     };
     document.getElementById('balanceBtn').onclick = function () { schedSwitchTab('balance'); };
-    document.getElementById('printBtn').onclick = function () { printWithPageSize('size:A4 landscape;margin:6mm'); };
-    document.getElementById('printColorBtn').onclick = function () {
-      document.documentElement.classList.add('print-color');
-      printWithPageSize('size:A4 landscape;margin:6mm');
-    };
     /* พิมพ์แจก = พิมพ์ปกติแต่ซ่อนยอดเงิน (.money-only) สำหรับแจกในทีม — ใช้ class ที่ <html>
        แบบเดียวกับ print-color เพื่อให้ CSS @media print เลือกซ่อนได้โดยไม่ต้อง re-render ตาราง */
     document.getElementById('printHandoutBtn').onclick = function () {
