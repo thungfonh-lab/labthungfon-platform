@@ -676,6 +676,10 @@ var BusinessService = (function () {
     var rows = DataService.getScheduleAssignments(year, month).filter(function (r) { return r.day >= 1 && r.pid; });
     if (!rows.length) return { issues: [{ day: 0, dowLabel: '', missing: ['ยังไม่มีเวรในตารางเดือนนี้'] }] };
     var people = DataService.getPeople(), settings = DataService.getSettings(), holidays = DataService.getHolidays(year, month);
+    var prevM = month - 1, prevY = year;
+    if (prevM < 0) { prevM = 11; prevY--; }
+    var prevReal = DataService.getScheduleAssignments(prevY, prevM).filter(function (r) { return r.day >= 1 && r.pid; });
+    var prevTrail = DataService.getTrailInfo(prevY, prevM);
     var shiftDisabled = settings.shiftDisabled || {};
     var shiftOff = Array.isArray(settings.shiftOff) ? settings.shiftOff : [];
     var mn1 = month + 1;
@@ -687,19 +691,25 @@ var BusinessService = (function () {
     var mtLbl = roleLbl('MT') === roleLbl('HT') ? roleLbl('MT') : roleLbl('MT') + '/' + roleLbl('HT');
     var laLbl = roleLbl('LA');
     var roleOfPid = {};
-    people.forEach(function (p) { roleOfPid[p.id] = p.role; });
+    people.forEach(function (p) { if (p.active !== false) roleOfPid[p.id] = p.role; });
     function isMT(pid) { return roleOfPid[pid] === 'MT' || roleOfPid[pid] === 'HT'; }
     function isLA(pid) { return roleOfPid[pid] === 'LA'; }
     var has = {};
     rows.forEach(function (r) { var k = r.day + '|' + r.shiftType; (has[k] = has[k] || []).push(r.pid); });
     function filled(d, type, fn) { return (has[d + '|' + type] || []).some(fn); }
+    var prevN = dim_(prevY, prevM);
+    function prevLast(type) { return prevReal.filter(function (r) { return r.day === prevN && r.shiftType === type; }).map(function (r) { return r.pid; }); }
+    var carryPids = prevLast('b').length ? prevLast('b') : prevLast('d');
+    if (!carryPids.length && prevTrail && prevTrail.lastDayPid) carryPids.push(prevTrail.lastDayPid);
+    var carryKnown = prevReal.length > 0, carryFilled = carryPids.some(isMT);
     var dowLabels = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
     var issues = [];
     for (var d = 1; d <= N; d++) {
       var off = isOff_(year, month, d, holidays), w = dow_(year, month, d), missing = [];
       if (off && !disCH && !filled(d, 'ch', isMT)) missing.push('เวรเช้า (ช) ขาด ' + mtLbl);
       if (!disB && !filled(d, 'b', isMT)) missing.push('เวรบ่าย (บ) ขาด ' + mtLbl);
-      if (!disD && !filled(d, 'd', isMT)) missing.push('เวรดึก (ด) ขาด ' + mtLbl);
+      /* ด แสดงในช่องวัน d เป็นของ assign[d-1].d — ด ของวันสุดท้ายไปแสดงเดือนถัดไป · ช่องวันที่ 1 ใช้ที่ยกยอดจากเดือนก่อน */
+      if (!disD && (d > 1 ? !filled(d - 1, 'd', isMT) : (carryKnown && !carryFilled))) missing.push('เวรดึก (ด) ขาด ' + mtLbl);
       if (isClin_(year, month, d, holidays)) {
         if (!disMT && !filled(d, 'n_mt', isMT)) missing.push('เวรคลินิก (น) ขาด ' + mtLbl);
         if (!disLA && clinicLaOn && !filled(d, 'n_la', isLA)) missing.push('เวรคลินิก (น) ขาด ' + laLbl);
