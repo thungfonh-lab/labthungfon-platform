@@ -281,14 +281,17 @@ tbody tr:last-child td{border-bottom:none}
 }
 /* สัดส่วนคอลัมน์ (รวม 100% เท่ากับความกว้างหน้า A4 พอดี) — width hint ให้ auto-layout อิงสัดส่วนนี้
    มีผลตรงทั้งหน้าจอและตอนพิมพ์ เพราะ .rep-tbl-sig ไม่บังคับ table-layout:fixed อีกแล้ว */
-.rep-tbl-sig th:nth-child(1),.rep-tbl-sig td:nth-child(1){width:18%}  /* วันเดือนปี — ขยายตามฟีดแบ็ก (เดือนยาวๆ เช่น "กรกฎาคม" ที่ font-size 11.5px ตกบรรทัดตอน 13.25%) ดึง 4.75% มาจากชื่อ-สกุล */
-.rep-tbl-sig th:nth-child(2),.rep-tbl-sig td:nth-child(2){width:19%}  /* ชื่อ-สกุล — ลดลงเพื่อยกให้วันเดือนปี ยังกว้างกว่าค่าดั้งเดิม (18%) เล็กน้อย */
-.rep-tbl-sig th:nth-child(3),.rep-tbl-sig td:nth-child(3){width:16%}  /* ตำแหน่ง — ลด 0.5% ไปให้วันเดือนปี (รวมลดสะสม 1%) */
+.rep-tbl-sig th:nth-child(1),.rep-tbl-sig td:nth-child(1){width:16%}    /* วันเดือนปี — ลดลงเหลือแค่พอดีวันที่ยาวสุด ("30 พฤศจิกายน 2569") ยกพื้นที่ให้ชื่อ-สกุล */
+.rep-tbl-sig th:nth-child(2),.rep-tbl-sig td:nth-child(2){width:22.5%}  /* ชื่อ-สกุล — ขยายให้ชื่อยาวๆ (เช่น "นางสาวจุฑารัตน์ คำศรีระภาพ") อยู่บรรทัดเดียว */
+.rep-tbl-sig th:nth-child(3),.rep-tbl-sig td:nth-child(3){width:15.5%}  /* ตำแหน่ง */
 .rep-tbl-sig th:nth-child(4),.rep-tbl-sig td:nth-child(4){width:11%}  /* ประเภทเวร */
-.rep-tbl-sig th:nth-child(5),.rep-tbl-sig td:nth-child(5){width:7%}   /* เวลามา */
-.rep-tbl-sig th:nth-child(7),.rep-tbl-sig td:nth-child(7){width:7%}   /* เวลากลับ */
-/* ตัดคอลัมน์หมายเหตุ (เดิม nth-child(9)) ออกตามฟีดแบ็ก — 7.75% ที่ว่างยกให้ .sig-col ทั้งคู่ (10% → 13.875%) */
-.rep-tbl-sig .sig-col{width:11%}                                     /* ลายมือชื่อ x2 — ลดลงตามฟีดแบ็ก ยกพื้นที่ให้ชื่อ-สกุลแทน */
+.rep-tbl-sig th:nth-child(5),.rep-tbl-sig td:nth-child(5){width:7%}     /* เวลามา */
+.rep-tbl-sig th:nth-child(7),.rep-tbl-sig td:nth-child(7){width:7%}     /* เวลากลับ */
+/* ตัดคอลัมน์หมายเหตุ (เดิม nth-child(9)) ออกตามฟีดแบ็ก — พื้นที่ที่ว่างยกให้ .sig-col */
+.rep-tbl-sig .sig-col{width:10.5%}                                   /* ลายมือชื่อ x2 (รวมทุกคอลัมน์ = 100%) */
+/* ชื่อ-สกุลกับวันที่ห้ามตกบรรทัด (ตามฟีดแบ็กตอนพิมพ์) — เฉพาะ td ส่วนหัวคอลัมน์ยังตัดบรรทัดได้ปกติ
+   ถ้าชื่อยาวกว่าที่เผื่อไว้ เบราว์เซอร์จะขยายคอลัมน์นั้นเองแทนการตัดชื่อ */
+.rep-tbl-sig td:nth-child(1),.rep-tbl-sig td:nth-child(2){white-space:nowrap}
 /* แถวหัวรายงาน (ชื่อรายงาน/หน่วยงาน/เดือน) ที่ฝังอยู่ใน <thead> ของตารางเอง — แสดงเป็นข้อความกึ่งกลางธรรมดา ไม่ใช่หัวคอลัมน์
    .dtitle ต้องชนะ font-weight ของกฎ .rep-tbl th{font-weight:600} (specificity สูงกว่าเพราะมี class .dtitle เพิ่ม)
    เพื่อให้หัวรายงานตัวหนา+สีดำเหมือนรายงานอื่นๆ ในระบบ (.dtitle ของ header() ที่ไม่ได้อยู่ใน th) */
