@@ -225,6 +225,50 @@ var ReportService = (function () {
   }
 
   /** Ported from repN() (2745-2751). */
+  /* OT timesheet รวม — รวม 3 รายงาน (OT timesheet เวรเช้า-บ่าย + บ1 ทุกบทบาท + เวรดึก On call) เป็นตารางเดียว
+     ให้ทุกบทบาทเซ็นชื่อในใบเดียว เรียงตามวันที่ แล้วเวลาเริ่มเวร (เวลาเท่ากันเรียงเวลาสิ้นสุด แล้วตามลำดับที่ดึงมา)
+     cal = ปฏิทินเวรของเดือน (null ถ้ายังไม่มีตารางเวร — ยังแสดงเวรดึก On call จากบันทึกจริงได้)
+     schedPeople/ocPeople แยกกันเพราะรายงานเดิมใช้ลิสต์คนต่างกัน (workload.people vs people) คงตามเดิมเพื่อให้ผลตรงกัน */
+  function repOTAll_(schedPeople, ocPeople, year, month, cal, oncall, settings) {
+    function toMin(x) { var m = String(x || '').split(/[.:]/); return (+m[0] || 0) * 60 + (+m[1] || 0); }
+    var rows = []; /* { d, p, label, s, e } */
+    if (cal) {
+      var find = function (pid) { return schedPeople.filter(function (x) { return x.id === pid; })[0]; };
+      var tCh = shiftTime_(settings, 'ch'), tB = shiftTime_(settings, 'b'), tB1 = shiftTime_(settings, 'b1');
+      for (var d = 1; d <= cal.N; d++) {
+        (function (day) {
+          var a = cal.assign[day];
+          if (a) {
+            if (BusinessService.isOff_(year, month, day, cal.holidays || [])) (a.ch || []).forEach(function (pid) { var p = find(pid); if (p) rows.push({ d: day, p: p, label: OT_TYPE_LABEL_.ch, s: tCh.s, e: tCh.e }); });
+            (a.b || []).forEach(function (pid) { var p = find(pid); if (p) rows.push({ d: day, p: p, label: OT_TYPE_LABEL_.b, s: tB.s, e: tB.e }); });
+          }
+          (cal.laB[day] || []).forEach(function (pid) { var p = find(pid); if (p) rows.push({ d: day, p: p, label: 'เวรบ่าย', s: tB1.s, e: tB1.e }); });
+        })(d);
+      }
+    }
+    var PERIOD_TIME = { d0: ['00.00', '04.00'], d1: ['04.01', '08.00'] };
+    var seen = {};
+    (oncall || []).forEach(function (o) {
+      var dt = new Date(o.date);
+      if (!(dt.getFullYear() === year - 543 && dt.getMonth() === month)) return;
+      var day = dt.getDate();
+      var period = BusinessService.onCallPeriod_(o.time);
+      var key = o.pid + '_' + day + '_' + period;
+      if (seen[key]) return;
+      seen[key] = true;
+      var p = ocPeople.filter(function (x) { return x.id === o.pid; })[0];
+      if (p) rows.push({ d: day, p: p, label: 'เวรดึก On call', s: PERIOD_TIME[period][0], e: PERIOD_TIME[period][1] });
+    });
+    function endMin(r) { var s = toMin(r.s), e = toMin(r.e); return e <= s ? e + 1440 : e; }
+    rows.sort(function (a, b) { return (a.d - b.d) || (toMin(a.s) - toMin(b.s)) || (endMin(a) - endMin(b)); });
+    var h = '<table class="rep-tbl rep-tbl-sig"><thead>' + reportHeaderRows_(settings, year, month, 8) + SIG_HEAD_ROW_ + '</thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr><td class="c">' + dStr_(r.d, year, month) + '</td><td class="l">' + fullN_(r.p) + '</td><td class="c">' + r.p.title + '</td>' +
+        '<td class="c">' + r.label + '</td><td class="c">' + r.s + '</td><td class="sig-col"></td><td class="c">' + r.e + '</td><td class="sig-col"></td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
   function repN_(workload, year, month, clinicMt, clinicLa, N, settings) {
     var rows = [];
     for (var d = 1; d <= N; d++) {
@@ -810,6 +854,7 @@ var ReportService = (function () {
     otsheetb1la: 'บัญชีลงเวลาการปฏิบัติงานนอกเวลาราชการ 16.00-20.00 (ผู้ช่วยห้องปฏิบัติการ)',
     otsheetb1mt: 'บัญชีลงเวลาการปฏิบัติงานนอกเวลาราชการ 16.00-20.00 (นักเทคนิคการแพทย์)',
     otsheetd: 'บัญชีลงเวลาการปฏิบัติงานนอกเวลาราชการ  เวรดึก On call',
+    otsheetall: 'บัญชีลงเวลาการปฏิบัติงานนอกเวลาราชการ (รวมทุกเวร)',
     nsheet: 'บัญชีลงเวลาการปฏิบัติงานนอกเวลาราชการ เวรคลินิกนอกเวลา 2',
     pay: 'หลักฐานการจ่ายเงินค่าตอบแทนปฏิบัติงานนอกเวลาราชการและในวันหยุดราชการ',
     payLandscape: 'หลักฐานการจ่ายเงินค่าตอบแทนปฏิบัติงานนอกเวลาราชการและในวันหยุดราชการ',
@@ -845,6 +890,13 @@ var ReportService = (function () {
     }
     if (kind === 'otsheetd') {
       return { title: titleFor_(settings, kind), html: repOTD_(year, month, DataService.getOnCallRecords(year, month), people, settings) };
+    }
+    if (kind === 'otsheetall') {
+      var oncallAll = DataService.getOnCallRecords(year, month);
+      var calAll = BusinessService.loadCalendar(year, month);
+      var hasCal = calAll.status && calAll.status !== 'none';
+      var wlAll = hasCal ? BusinessService.calculateWorkload(year, month) : null;
+      return { title: titleFor_(settings, kind), html: repOTAll_(hasCal ? wlAll.people : [], people, year, month, hasCal ? calAll : null, oncallAll, settings) };
     }
 
     var calendar = BusinessService.loadCalendar(year, month);
