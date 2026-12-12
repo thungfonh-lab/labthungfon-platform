@@ -24,7 +24,7 @@ function requireCronSecret(req) {
   }
 }
 
-// GET /api/cron/backup — daily: copy the spreadsheet, keep the last 14 backups
+// GET /api/cron/backup — daily: snapshot every data sheet into the Backups sheet (compressed), keep the last 14
 router.get('/cron/backup', wrap(async (req, res) => {
   requireCronSecret(req);
   const file = await backupService.createBackup();
