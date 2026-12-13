@@ -3058,6 +3058,10 @@ var Schedule = (function () {
         loadPeople().then(function (people) {
           var opts = sortByGroupPriority_(people).map(function (p) { return '<option value="' + p.id + '">' + fullN(p) + '</option>'; }).join('');
           if (kind === 'ocrec') opts = '<option value="all">ทุกคน</option>' + opts;
+          /* ใบบันทึกขอเบิกเงิน (รายละเอียด) ต้องเลือกเจ้าหน้าที่ก่อนถึงจะมีข้อมูล — ใส่ตัวเลือกว่างเป็นค่าเริ่มต้น
+             ให้ดรอปดาวน์ตรงกับข้อความ "กรุณาเลือกเจ้าหน้าที่" ในรายงาน (เดิมดรอปดาวน์โชว์ชื่อคนแรกแต่รายงานว่าง
+             จนกว่าจะเปลี่ยนคน) */
+          if (kind === 'occlaim') opts = '<option value="">กรุณาเลือกเจ้าหน้าที่</option>' + opts;
           sel.innerHTML = opts; sel.dataset.loadedFor = kind;
           sel.onchange = function () { loadReport(curKind); };
         });
