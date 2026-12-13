@@ -275,6 +275,7 @@ function api_updateOnCall(token, year, month, txId, entry) {
   if (!existing) throw new Error('ไม่พบรายการ id=' + txId);
   requireOwnPersonOrAdmin_(session, existing.pid);
   if (session.user.role !== 'admin') entry.pid = existing.pid; // กันเปลี่ยนเจ้าของรายการ
+  if (entry && entry.date) entry.date = DataService.normalizeOcDate(entry.date);
   var result = DataService.updateTransactionById_(txId, entry.pid, entry);
   invalidateCalCache_(year, month);
   AuditService.logAction(session.user.userId, 'UPDATE', 'OnCallRecords', txId, null, entry);

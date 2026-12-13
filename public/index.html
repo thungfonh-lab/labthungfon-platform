@@ -2615,7 +2615,7 @@ var Schedule = (function () {
       '<div class="card-title" id="ocFormTitle"><i class="ti ti-phone-plus"></i>เพิ่มบันทึก On-call</div>' +
       '<div class="oc-form-grid">' +
       '<label>เจ้าหน้าที่<select id="ocPid"></select></label>' +
-      '<label>วันที่<input id="ocDate" type="date"></label>' +
+      '<label>วันที่ <span id="ocDateTh" style="font-weight:600;color:var(--pur);"></span><input id="ocDate" type="date"></label>' +
       '<label>เวลา<input id="ocTime" type="time"></label>' +
       '<label>HN<input id="ocHn"></label>' +
       '<label>ชื่อผู้ป่วย<input id="ocName"></label>' +
@@ -2635,6 +2635,20 @@ var Schedule = (function () {
       '<div class="card"><div class="card-title"><i class="ti ti-list-details"></i>รายการ On-call</div><div class="tbl-wrap"><table class="tbl" id="ocTable"></table></div></div>';
 
     var editingTxId = null;
+
+    /* วันที่เก็บเป็น ค.ศ. (YYYY-MM-DD) เสมอ — ช่องวันที่ของเบราว์เซอร์รับปีที่พิมพ์เองได้ จึงมีคนพิมพ์ 2569 เข้ามา
+       (รายงานกรองด้วยปี ค.ศ. เลยตกหล่น) → ถ้าปีเป็น พ.ศ. ให้แปลงเป็น ค.ศ. และจำกัดช่วงให้อยู่ในเดือนที่เลือก */
+    var ocDateEl = document.getElementById('ocDate');
+    (function () {
+      var ce = current.year - 543, mm = ('0' + (current.month + 1)).slice(-2);
+      ocDateEl.min = ce + '-' + mm + '-01';
+      ocDateEl.max = ce + '-' + mm + '-' + ('0' + new Date(ce, current.month + 1, 0).getDate()).slice(-2);
+    })();
+    function syncOcDateTh() {
+      var v = ocNormDate_(ocDateEl.value);
+      document.getElementById('ocDateTh').textContent = v ? '(' + ocThDate_(v) + ')' : '';
+    }
+    ocDateEl.oninput = syncOcDateTh; ocDateEl.onchange = syncOcDateTh;
 
     cachedGsRun('boot', 60000, 'api_bootstrap', Session.token).then(function (boot) {
       /* แอดมินเลือกได้ทุกคน (คีย์แทนคนอื่นได้) — ที่เหลือล็อกเป็นชื่อตัวเองเท่านั้น กันไปคีย์/แก้ของคนอื่น
@@ -2670,7 +2684,7 @@ var Schedule = (function () {
 
     function resetOcForm() {
       editingTxId = null;
-      document.getElementById('ocDate').value = ''; document.getElementById('ocTime').value = '';
+      document.getElementById('ocDate').value = ''; document.getElementById('ocTime').value = ''; syncOcDateTh();
       document.getElementById('ocHn').value = ''; document.getElementById('ocName').value = '';
       setAllLabs(false); syncLabAll();
       document.getElementById('ocFormTitle').innerHTML = '<i class="ti ti-phone-plus"></i>เพิ่มบันทึก On-call';
@@ -2690,6 +2704,12 @@ var Schedule = (function () {
         hn: document.getElementById('ocHn').value, name: document.getElementById('ocName').value,
         unit: document.getElementById('ocUnit').value, labs: labs
       };
+      entry.date = ocNormDate_(entry.date);
+      if (!entry.date) { toast('กรุณาเลือกวันที่', '', true); return; }
+      if (entry.date < ocDateEl.min || entry.date > ocDateEl.max) {
+        toast('วันที่ไม่อยู่ในเดือนที่เลือก', 'ต้องเป็นวันที่ใน ' + monthLabel() + ' (' + ocThDate_(ocDateEl.min) + ' – ' + ocThDate_(ocDateEl.max) + ')', true);
+        return;
+      }
       var wasEditing = editingTxId;
       var prevBtnHtml = btn.innerHTML;
       btn.disabled = true;
@@ -2723,7 +2743,7 @@ var Schedule = (function () {
     function startEditOc(o) {
       editingTxId = o.__txId;
       document.getElementById('ocPid').value = o.pid || '';
-      document.getElementById('ocDate').value = o.date || '';
+      document.getElementById('ocDate').value = ocNormDate_(o.date) || ''; syncOcDateTh();
       document.getElementById('ocTime').value = o.time || '';
       document.getElementById('ocHn').value = o.hn || '';
       document.getElementById('ocName').value = o.name || '';
@@ -2744,6 +2764,19 @@ var Schedule = (function () {
      + stale-while-revalidate: มี cache ของเดือนนี้เมื่อไรวาดทันที (0 round trip ที่ต้องรอ)
      แล้วรีเฟรชข้อมูลจริงเบื้องหลังด้วย gsRunBg (ไม่เปิด overlay บังหน้าจอ) — เซิร์ฟเวอร์ยังเป็น
      source of truth เสมอ (ผล fetch ทับ cache ทุกครั้ง) จึงไม่กระทบ logic/ข้อมูลใดๆ */
+  /* แปลงวันที่ on-call เป็น ค.ศ. YYYY-MM-DD — ปีตั้งแต่ 2400 ขึ้นไปถือว่าเป็น พ.ศ. (ข้อมูลเก่าที่พิมพ์ผิด) */
+  function ocNormDate_(s) {
+    var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    var y = +m[1]; if (y >= 2400) y -= 543;
+    return y + '-' + m[2] + '-' + m[3];
+  }
+  /* YYYY-MM-DD (ค.ศ.) → "13 ธ.ค. 2569" ให้ตรงกับรายงานที่แสดงเป็น พ.ศ. */
+  var OC_TH_MON_ = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function ocThDate_(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? (+m[3]) + ' ' + OC_TH_MON_[+m[2] - 1] + ' ' + (+m[1] + 543) : String(iso || '');
+  }
   var OC_TBL_HEAD = '<tr><th>วันที่</th><th>เจ้าหน้าที่</th><th>เวลา</th><th>HN</th><th>ผู้ป่วย</th><th>หน่วยงาน</th><th>Lab</th><th></th></tr>';
   function ocCacheKey() { return ymKey('oc'); }
   function ocCachePatch(fn) { cachePatchAndPaint_(ocCacheKey(), fn, renderOcTable); }
@@ -2774,7 +2807,7 @@ var Schedule = (function () {
       var actions = canEditRecord_(o.pid)
         ? '<button class="btn btn-sm" data-edit="' + o.__txId + '"><i class="ti ti-edit"></i></button> <button class="btn btn-sm btn-danger" data-del="' + o.__txId + '"><i class="ti ti-trash"></i></button>'
         : '<span style="color:var(--mut);font-size:11px;">—</span>';
-      return '<tr><td>' + o.date + '</td><td class="l">' + (p ? fullN(p) : o.pid) + '</td><td>' + (o.time || '') + '</td><td>' + (o.hn || '') + '</td><td class="l">' + (o.name || '') + '</td><td>' + (o.unit || '') + '</td><td class="l">' + (o.labs || []).join(', ') + '</td>' +
+      return '<tr><td>' + ocThDate_(ocNormDate_(o.date) || o.date) + '</td><td class="l">' + (p ? fullN(p) : o.pid) + '</td><td>' + (o.time || '') + '</td><td>' + (o.hn || '') + '</td><td class="l">' + (o.name || '') + '</td><td>' + (o.unit || '') + '</td><td class="l">' + (o.labs || []).join(', ') + '</td>' +
         '<td>' + actions + '</td></tr>';
     }).join('');
     table.innerHTML = OC_TBL_HEAD + (rows || '<tr><td colspan="8" style="color:var(--mut)">ยังไม่มีข้อมูล</td></tr>');

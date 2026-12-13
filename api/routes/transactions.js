@@ -54,6 +54,7 @@ router.put('/oncall/:txId', wrap(async (req, res) => {
   if (!existing) throw new Error('ไม่พบรายการ id=' + txId);
   await requireOwnPersonOrAdmin(session, existing.pid);
   if (session.user.role !== 'admin') entry.pid = existing.pid; // กันเปลี่ยนเจ้าของรายการ
+  if (entry && entry.date) entry.date = dataService.normalizeOcDate(entry.date);
   const result = await dataService.updateTransactionById(txId, entry.pid, entry);
   invalidateCalCache(year, month);
   await auditService.logAction(session.user.userId, 'UPDATE', 'OnCallRecords', txId, null, entry);

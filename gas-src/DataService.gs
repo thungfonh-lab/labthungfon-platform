@@ -267,6 +267,14 @@ var DataService = (function () {
 
   /* ---------------- Transactions (Availability / OnCall / PayAdj / Overrides / RuleViolations / TrailInfo) ---------------- */
 
+  /** วันที่ on-call เก็บเป็น ค.ศ. (YYYY-MM-DD) — ถ้าเจอปี พ.ศ. (>= 2400 เช่น 2569-12-12 ที่พิมพ์ผิดในช่องวันที่) แปลงเป็น ค.ศ. */
+  function normalizeOcDate(d) {
+    var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return d;
+    var y = +m[1];
+    return (y >= 2400 ? y - 543 : y) + '-' + m[2] + '-' + m[3];
+  }
+
   function getTransactions_(category, year, month, pid) {
     return readAll(SHEETS.TRANSACTIONS).filter(function (r) {
       if (r.category !== category) return false;
@@ -278,6 +286,7 @@ var DataService = (function () {
       var data = parseJsonSafe_(r.data, {});
       data.__rowIndex = r.__rowIndex;
       data.__txId = r.id;
+      if (category === TX_CATEGORY.ONCALL && data.date) data.date = normalizeOcDate(data.date);
       return data;
     });
   }
@@ -311,7 +320,7 @@ var DataService = (function () {
   function addAvailability(year, month, pid, entry, createdBy) { return addTransaction_(TX_CATEGORY.AVAILABILITY, year, month, pid, entry, createdBy); }
 
   function getOnCallRecords(year, month) { return getTransactions_(TX_CATEGORY.ONCALL, year, month); }
-  function addOnCallRecord(year, month, pid, entry, createdBy) { return addTransaction_(TX_CATEGORY.ONCALL, year, month, pid, entry, createdBy); }
+  function addOnCallRecord(year, month, pid, entry, createdBy) { if (entry && entry.date) entry.date = normalizeOcDate(entry.date); return addTransaction_(TX_CATEGORY.ONCALL, year, month, pid, entry, createdBy); }
 
   function getPayAdjustments(year, month) { return getTransactions_(TX_CATEGORY.PAY_ADJ, year, month); }
   function setPayAdjustment(year, month, pid, shiftMap, createdBy) { return addTransaction_(TX_CATEGORY.PAY_ADJ, year, month, pid, shiftMap, createdBy); }
@@ -657,6 +666,7 @@ var DataService = (function () {
     getOnCallRecords: getOnCallRecords, addOnCallRecord: addOnCallRecord, deleteTransactionById: deleteTransactionById,
     getTransactionById: getTransactionById,
     updateTransactionById_: updateTransactionById_,
+    normalizeOcDate: normalizeOcDate,
     getPayAdjustments: getPayAdjustments, setPayAdjustment: setPayAdjustment,
     getOverrides: getOverrides, addOverride: addOverride, addOverridesBulk: addOverridesBulk, clearAutoOverrides: clearAutoOverrides,
     clearSchedule: clearSchedule,
