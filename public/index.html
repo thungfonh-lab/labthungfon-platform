@@ -3855,11 +3855,15 @@ var Schedule = (function () {
     };
   }
 
-  /* แท็ก (LAB/หน่วยงาน) — เก็บรายการไว้ใน wrap._items แล้ววาดใหม่ทุกครั้ง · กด × เพื่อลบ · พิมพ์แล้ว Enter เพื่อเพิ่ม
-     (เดิมไม่มี handler ของปุ่ม × จึงลบไม่ได้ และเก็บใน data-items ที่พังถ้าชื่อมีเครื่องหมาย ') */
+  /* แท็ก (LAB/หน่วยงาน) — เก็บรายการไว้ใน wrap._items แล้ววาดใหม่ทุกครั้ง · กด × เพื่อลบ · พิมพ์แล้ว Enter/ปุ่มเพิ่ม
+     (เดิมไม่มี handler ของปุ่ม × จึงลบไม่ได้ และเก็บใน data-items ที่พังถ้าชื่อมีเครื่องหมาย ')
+     มือถือ: เดิมดัก keydown e.key==='Enter' อย่างเดียว แต่คีย์บอร์ดมือถือมักส่ง Enter ตอนยัง composing (iOS predictive)
+     หรือเป็น 'Unidentified' (Android) จึงเพิ่มไม่ได้ — ห่อด้วย <form> ให้ปุ่ม Done/Go ของทุกคีย์บอร์ด submit แทน
+     เพิ่มปุ่ม "เพิ่ม" ให้กดได้ และตอนกดบันทึกเก็บข้อความที่ค้างในช่องด้วย (wrap._commit) */
   function tagEditor(id) {
-    return '<div id="' + id + '" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span data-chips style="display:contents"></span>' +
-      '<input style="border:none;background:none;font-size:12px;width:120px;outline:none;" placeholder="+ เพิ่ม แล้ว Enter"></div>';
+    return '<form id="' + id + '" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;"><span data-chips style="display:contents"></span>' +
+      '<input enterkeyhint="done" style="border:none;background:none;font-size:12px;width:120px;outline:none;" placeholder="+ เพิ่ม แล้ว Enter">' +
+      '<button type="submit" class="btn btn-sm" style="padding:2px 9px;"><i class="ti ti-plus"></i> เพิ่ม</button></form>';
   }
   function bindTagEditor_(id, items) {
     var wrap = document.getElementById(id), chips = wrap.querySelector('[data-chips]'), input = wrap.querySelector('input');
@@ -3874,14 +3878,13 @@ var Schedule = (function () {
         x.onclick = function (e) { e.stopPropagation(); wrap._items.splice(+x.dataset.delI, 1); paint(); };
       });
     }
-    input.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' || e.isComposing) return;
-      e.preventDefault();
+    wrap._commit = function () {
       var v = input.value.trim();
       if (!v) return;
       if (wrap._items.indexOf(v) === -1) wrap._items.push(v);
       input.value = ''; paint();
-    });
+    };
+    wrap.addEventListener('submit', function (e) { e.preventDefault(); wrap._commit(); input.focus(); });
     paint();
   }
 
@@ -3893,10 +3896,12 @@ var Schedule = (function () {
     bindTagEditor_('labsTags', asArray_(s.labs));
     bindTagEditor_('unitsTags', asArray_(s.units));
     document.getElementById('masterSaveBtn').onclick = function (e) {
+      var labs = document.getElementById('labsTags'), units = document.getElementById('unitsTags');
+      labs._commit(); units._commit();
       saveField(e.target, function () {
         return gsRun('api_saveSettings', Session.token, {
-          labs: document.getElementById('labsTags')._items,
-          units: document.getElementById('unitsTags')._items
+          labs: labs._items,
+          units: units._items
         });
       });
     };
